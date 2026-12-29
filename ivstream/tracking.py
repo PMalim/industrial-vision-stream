@@ -1,0 +1,70 @@
+"""Follows detected objects between frames and counts line crossings."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import hypot
+
+from .motion import Box
+
+
+@dataclass
+class Track:
+    id: int
+    box: Box
+    missed: int = 0
+
+    @property
+    def center(self) -> tuple[float, float]:
+        x, y, width, height = self.box
+        return x + width / 2, y + height / 2
+
+    @property
+    def foot(self) -> tuple[float, float]:
+        """The point where the object touches the ground."""
+        x, y, width, height = self.box
+        return x + width / 2, y + height
+
+
+class Tracker:
+    """Gives every object an id by matching it to the nearest known one."""
+
+    def __init__(self, max_distance: float = 90, max_missed: int = 8) -> None:
+        self._max_distance = max_distance
+        self._max_missed = max_missed
+        self._next_id = 1
+        self._tracks: dict[int, Track] = {}
+
+    def update(self, boxes: list[Box]) -> list[Track]:
+        """Return the tracks that are visible in this frame."""
+        detections = [Track(0, box) for box in boxes]
+        pairs = sorted(
+            (
+                (hypot(t.center[0] - d.center[0], t.center[1] - d.center[1]), t.id, index)
+                for t in self._tracks.values()
+                for index, d in enumerate(detections)
+            )
+        )
+        matched_tracks: set[int] = set()
+        matched_boxes: set[int] = set()
+        for distance, track_id, index in pairs:
+            if distance > self._max_distance:
+                break
+            if track_id in matched_tracks or index in matched_boxes:
+                continue
+            matched_tracks.add(track_id)
+            matched_boxes.add(index)
+            self._tracks[track_id].box = boxes[index]
+            self._tracks[track_id].missed = 0
+
+        for track in list(self._tracks.values()):
+            if track.id not in matched_tracks:
+                track.missed += 1
+                if track.missed > self._max_missed:
+                    del self._tracks[track.id]
+
+        for index, box in enumerate(boxes):
+            if index not in matched_boxes:
+                self._tracks[self._next_id] = Track(self._next_id, box)
+                self._next_id += 1
+        return [track for track in self._tracks.values() if track.missed == 0]
