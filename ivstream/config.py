@@ -84,7 +84,7 @@ def _camera(raw: dict) -> CameraConfig:
         min_area=int(raw.get("min_area", CameraConfig.min_area)),
         line=_points(line, f"{camera_id}.line", 2) if line else None,
         zones=[
-            ZoneConfig(str(zone["name"]), _points(zone["points"], f"{camera_id}.zones", 3))
+            ZoneConfig(str(zone.get("name", "Zone")), _points(zone.get("points"), f"{camera_id}.zones", 3))
             for zone in raw.get("zones") or []
         ],
     )
@@ -97,6 +97,8 @@ def parse_config(raw: dict) -> AppConfig:
     cameras = [_camera(item) for item in (raw or {}).get("cameras") or []]
     if not cameras:
         raise ConfigError("no cameras configured")
+    if len({camera.id for camera in cameras}) != len(cameras):
+        raise ConfigError("two cameras have the same id")
     server = raw.get("server") or {}
     return AppConfig(
         cameras=cameras,
@@ -108,4 +110,10 @@ def parse_config(raw: dict) -> AppConfig:
 
 def load_config(path: str | Path) -> AppConfig:
     with open(path, encoding="utf-8") as handle:
-        return parse_config(yaml.safe_load(handle))
+        try:
+            raw = yaml.safe_load(handle)
+        except yaml.YAMLError as error:
+            raise ConfigError(f"not a valid YAML file: {error}") from None
+    if not isinstance(raw, dict):
+        raise ConfigError("the file has no settings")
+    return parse_config(raw)

@@ -1,6 +1,6 @@
 import pytest
 
-from ivstream.config import ConfigError, parse_config
+from ivstream.config import ConfigError, load_config, parse_config
 
 
 def camera(**extra):
@@ -26,6 +26,8 @@ def test_password_can_come_from_the_environment(monkeypatch):
     "raw",
     [
         {},
+        {"cameras": camera()["cameras"] * 2},
+        camera(zones=[{"name": "press"}]),
         {"cameras": [{"id": "belt"}]},
         camera(fps=0),
         camera(line=[[0.5, 0.5]]),
@@ -37,3 +39,15 @@ def test_password_can_come_from_the_environment(monkeypatch):
 def test_wrong_settings_are_rejected(raw):
     with pytest.raises(ConfigError):
         parse_config(raw)
+
+
+@pytest.mark.parametrize("text", ["", "cameras: [", "just text"])
+def test_broken_files_are_rejected(tmp_path, text):
+    path = tmp_path / "config.yaml"
+    path.write_text(text)
+    with pytest.raises(ConfigError):
+        load_config(path)
+
+
+def test_example_config_is_valid():
+    assert len(load_config("config.example.yaml").cameras) == 2
