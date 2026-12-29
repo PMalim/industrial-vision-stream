@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,6 +44,18 @@ class AppConfig:
     data_dir: Path = Path("data")
 
 
+def _fill_variables(source: str) -> str:
+    """Replace ${NAME} with an environment variable, so passwords can stay out of the file."""
+
+    def value(match: re.Match) -> str:
+        name = match.group(1)
+        if name not in os.environ:
+            raise ConfigError(f"environment variable {name} is not set")
+        return os.environ[name]
+
+    return re.sub(r"\$\{(\w+)\}", value, source)
+
+
 def _points(raw: object, where: str, minimum: int) -> list[Point]:
     try:
         points = [(float(x), float(y)) for x, y in raw]
@@ -63,7 +77,7 @@ def _camera(raw: dict) -> CameraConfig:
     line = raw.get("line")
     camera = CameraConfig(
         id=camera_id,
-        source=str(raw["source"]),
+        source=_fill_variables(str(raw["source"])),
         name=str(raw.get("name") or camera_id),
         fps=float(raw.get("fps", CameraConfig.fps)),
         width=int(raw.get("width", CameraConfig.width)),

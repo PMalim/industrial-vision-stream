@@ -14,6 +14,14 @@ def test_defaults_are_filled_in():
     assert config.cameras[0].line is None
 
 
+def test_password_can_come_from_the_environment(monkeypatch):
+    raw = {"cameras": [{"id": "gate", "source": "rtsp://viewer:${GATE_PASSWORD}@10.0.0.5/a"}]}
+    with pytest.raises(ConfigError, match="GATE_PASSWORD"):
+        parse_config(raw)
+    monkeypatch.setenv("GATE_PASSWORD", "secret")
+    assert parse_config(raw).cameras[0].source == "rtsp://viewer:secret@10.0.0.5/a"
+
+
 @pytest.mark.parametrize(
     "raw",
     [
