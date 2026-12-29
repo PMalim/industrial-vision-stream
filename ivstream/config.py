@@ -49,6 +49,8 @@ def _points(raw: object, where: str, minimum: int) -> list[Point]:
         raise ConfigError(f"{where}: expected a list of [x, y] points") from None
     if len(points) < minimum:
         raise ConfigError(f"{where}: needs at least {minimum} points")
+    if len(set(points)) != len(points):
+        raise ConfigError(f"{where}: the same point is used twice")
     if any(not 0 <= value <= 1 for point in points for value in point):
         raise ConfigError(f"{where}: points must be between 0 and 1")
     return points
