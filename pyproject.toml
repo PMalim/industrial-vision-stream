@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "industrial-vision-stream"
+version = "0.1.0"
+description = "Live streaming and video analysis for industrial cameras"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Przemysław Malinowski", email = "przmalin@gmail.com" }]
+dependencies = [
+    "numpy>=2.0",
+    "opencv-python-headless>=4.10",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools]
+packages = ["ivstream"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
