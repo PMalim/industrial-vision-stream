@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import threading
+import time
 
 import cv2
 import numpy as np
@@ -14,6 +16,27 @@ from .demo import DemoCapture
 log = logging.getLogger(__name__)
 
 MAX_RETRY_DELAY = 30.0
+TIMEOUT_MS = 5000
+
+# RTSP over UDP loses packets on busy plant networks and gives a grey, smeared picture.
+os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
+
+
+class FileCapture:
+    """Plays a video file at its own speed instead of as fast as the disk allows."""
+
+    def __init__(self, path: str) -> None:
+        self._capture = cv2.VideoCapture(path)
+        self._interval = 1 / (self._capture.get(cv2.CAP_PROP_FPS) or 25)
+        self._next_frame_at = time.monotonic()
+
+    def read(self):
+        self._next_frame_at += self._interval
+        time.sleep(max(0.0, self._next_frame_at - time.monotonic()))
+        return self._capture.read()
+
+    def release(self) -> None:
+        self._capture.release()
 
 
 def open_capture(source: str):
@@ -21,7 +44,11 @@ def open_capture(source: str):
         return DemoCapture()
     if source.isdigit():
         return cv2.VideoCapture(int(source))
-    return cv2.VideoCapture(source)
+    if "://" not in source:
+        return FileCapture(source)
+    # Without the timeouts a dead camera can block the thread for a long time.
+    timeouts = [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, TIMEOUT_MS, cv2.CAP_PROP_READ_TIMEOUT_MSEC, TIMEOUT_MS]
+    return cv2.VideoCapture(source, cv2.CAP_FFMPEG, timeouts)
 
 
 def without_password(source: str) -> str:
