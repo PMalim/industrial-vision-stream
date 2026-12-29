@@ -12,3 +12,8 @@ def test_boxes_are_still_detected_after_a_long_run():
 
     whole = [box for box in boxes if 300 < box[1] < 340 and 95 <= box[2] <= 125]
     assert len(whole) >= 2
+
+
+def test_first_frame_is_not_reported_as_motion():
+    _, frame = DemoCapture(realtime=False).read()
+    assert MotionDetector().detect(frame) == []
