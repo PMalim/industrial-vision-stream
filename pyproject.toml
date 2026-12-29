@@ -10,13 +10,15 @@ readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Przemysław Malinowski", email = "przmalin@gmail.com" }]
 dependencies = [
+    "fastapi>=0.115",
     "numpy>=2.0",
     "opencv-python-headless>=4.10",
     "PyYAML>=6.0",
+    "uvicorn>=0.30",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["httpx>=0.27", "pytest>=8.0"]
 
 [tool.setuptools]
 packages = ["ivstream"]
