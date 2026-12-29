@@ -27,7 +27,15 @@ def main() -> int:
     except (OSError, ConfigError) as error:
         print(f"Cannot load {args.config}: {error}", file=sys.stderr)
         return 1
-    uvicorn.run(create_app(config), host=config.host, port=config.port, log_level="warning")
+    print(f"Dashboard: http://{config.host}:{config.port}  (press Ctrl+C to stop)")
+    uvicorn.run(
+        create_app(config),
+        host=config.host,
+        port=config.port,
+        log_level="warning",
+        # Live streams never end, so without a limit one open tab blocks Ctrl+C.
+        timeout_graceful_shutdown=2,
+    )
     return 0
 
 
