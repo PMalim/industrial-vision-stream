@@ -1,0 +1,29 @@
+# Copy this file to config.yaml and change it for your cameras.
+# Points are fractions of the picture: [0, 0] is top left, [1, 1] bottom right.
+
+server:
+  host: 127.0.0.1
+  port: 8080
+
+data_dir: data
+
+cameras:
+  - id: line-1
+    name: Conveyor line 1
+    source: demo://conveyor
+    line: [[0.5, 0.55], [0.5, 0.85]]
+    zones:
+      - name: Press area
+        points: [[0.72, 0.3], [0.99, 0.3], [0.99, 0.54], [0.72, 0.54]]
+
+  - id: line-2
+    name: Conveyor line 2
+    source: demo://conveyor
+    fps: 8
+    width: 640
+    line: [[0.3, 0.55], [0.3, 0.85]]
+
+  # A real camera:
+  # - id: gate
+  #   name: Loading gate
+  #   source: rtsp://user:password@192.168.1.20:554/stream1
