@@ -164,5 +164,8 @@ class CameraPipeline:
 
 
 def _label(picture: np.ndarray, text: str, position: tuple[int, int], color) -> None:
-    cv2.putText(picture, text, position, cv2.FONT_HERSHEY_SIMPLEX, 0.55, (20, 20, 20), 4, cv2.LINE_AA)
-    cv2.putText(picture, text, position, cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 1, cv2.LINE_AA)
+    font, scale = cv2.FONT_HERSHEY_SIMPLEX, 0.5
+    (width, height), _ = cv2.getTextSize(text, font, scale, 1)
+    x, y = position
+    cv2.rectangle(picture, (x - 4, y - height - 4), (x + width + 4, y + 5), (25, 25, 25), -1)
+    cv2.putText(picture, text, position, font, scale, color, 1, cv2.LINE_AA)
