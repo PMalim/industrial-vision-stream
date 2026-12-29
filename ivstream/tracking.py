@@ -71,11 +71,19 @@ class Tracker:
 
 
 class LineCounter:
-    """Counts objects that cross a line, separately for each direction."""
+    """Counts objects that cross a line, separately for each direction.
 
-    def __init__(self, start: tuple[float, float], end: tuple[float, float]) -> None:
+    An object has to get `margin` pixels past the line before it counts.
+    Without that, a box shaking on the line is counted again and again.
+    """
+
+    def __init__(
+        self, start: tuple[float, float], end: tuple[float, float], margin: float = 12
+    ) -> None:
         self._start = start
         self._end = end
+        self._length = hypot(end[0] - start[0], end[1] - start[1])
+        self._margin = margin
         self._last_side: dict[int, int] = {}
         self.forward = 0
         self.backward = 0
@@ -83,7 +91,13 @@ class LineCounter:
     def update(self, tracks: list[Track]) -> list[tuple[Track, str]]:
         crossings = []
         for track in tracks:
-            side = 1 if self._cross(track.center) > 0 else -1
+            distance, along = self._position(track.center)
+            if not 0 <= along <= 1:
+                self._last_side.pop(track.id, None)  # beside the line, not across it
+                continue
+            if abs(distance) < self._margin:
+                continue
+            side = 1 if distance > 0 else -1
             previous = self._last_side.get(track.id, side)
             self._last_side[track.id] = side
             if side == previous:
@@ -96,6 +110,12 @@ class LineCounter:
             crossings.append((track, direction))
         return crossings
 
-    def _cross(self, point: tuple[float, float]) -> float:
+    def _position(self, point: tuple[float, float]) -> tuple[float, float]:
+        """Distance from the line (signed) and place along it (0 = start, 1 = end)."""
         (x1, y1), (x2, y2) = self._start, self._end
-        return (x2 - x1) * (point[1] - y1) - (y2 - y1) * (point[0] - x1)
+        dx, dy = x2 - x1, y2 - y1
+        px, py = point[0] - x1, point[1] - y1
+        return (
+            (dx * py - dy * px) / self._length,
+            (dx * px + dy * py) / self._length**2,
+        )
