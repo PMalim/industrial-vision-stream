@@ -1,6 +1,6 @@
 import numpy as np
 
-from ivstream.source import FrameReader
+from ivstream.source import FrameReader, without_password
 
 
 class ShortCapture:
@@ -31,3 +31,8 @@ def test_reader_reconnects_after_the_stream_is_lost():
     finally:
         reader.stop()
     assert len(opened) >= 2
+
+
+def test_password_is_hidden():
+    assert without_password("rtsp://admin:p@ss@10.0.0.5:554/a") == "rtsp://***@10.0.0.5:554/a"
+    assert without_password("clips/belt.mp4") == "clips/belt.mp4"

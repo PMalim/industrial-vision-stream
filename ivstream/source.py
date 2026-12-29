@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 
 import cv2
@@ -21,6 +22,10 @@ def open_capture(source: str):
     if source.isdigit():
         return cv2.VideoCapture(int(source))
     return cv2.VideoCapture(source)
+
+
+def without_password(source: str) -> str:
+    return re.sub(r"//[^/]*@", "//***@", source)
 
 
 class FrameReader:
@@ -67,7 +72,7 @@ class FrameReader:
                 delay = 1.0
             if self._stop.is_set():
                 break
-            log.warning("No picture from %s, trying again in %.0f s", self.source, delay)
+            log.warning("No picture from %s, trying again in %.0f s", without_password(self.source), delay)
             self._stop.wait(delay)
             delay = min(delay * 2, MAX_RETRY_DELAY)
 
