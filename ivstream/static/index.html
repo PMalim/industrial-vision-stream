@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial Vision Stream</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --bg: #15181a; --panel: #1e2326; --line: #333b3f; --text: #e6eaeb; --muted: #9aa6ab; --ok: #6fcf84; --warn: #ffbe3d; --bad: #ff7d6e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; }
+  h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  h2 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; padding: 20px; max-width: 1500px; margin: 0 auto; }
+  #live { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; display: block; }
+  #facts { display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 12px 0 20px; }
+  #facts span { color: var(--muted); }
+  #facts b { color: var(--text); font-variant-numeric: tabular-nums; }
+  #facts b.ok { color: var(--ok); } #facts b.warn { color: var(--warn); } #facts b.bad { color: var(--bad); }
+  #cameras { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  #cameras button { padding: 0; background: var(--panel); color: inherit; font: inherit; text-align: left; border: 2px solid var(--line); cursor: pointer; }
+  #cameras button[aria-pressed="true"] { border-color: var(--warn); }
+  #cameras button:focus-visible, a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  #cameras img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #000; }
+  #cameras div { padding: 7px 10px; overflow-wrap: anywhere; }
+  #events { list-style: none; margin: 0; padding: 0; max-height: 78vh; overflow-y: auto; }
+  #events li { padding: 9px 0; border-top: 1px solid var(--line); }
+  #events small { color: var(--muted); display: block; }
+  #events a { color: var(--warn); }
+  #notice { color: var(--bad); }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 14px; } #events { max-height: none; } }
+</style>
+</head>
+<body>
+<header><h1>Industrial Vision Stream</h1><div id="notice" role="status"></div></header>
+<main>
+  <section>
+    <img id="live" alt="Live camera picture">
+    <div id="facts"></div>
+    <div id="cameras"></div>
+  </section>
+  <aside>
+    <h2>Events</h2>
+    <ul id="events"></ul>
+  </aside>
+</main>
+<script>
+const byId = (id) => document.getElementById(id);
+const tiles = new Map();
+let selected = null;
+
+// Names come from the config file, so they are always inserted as text.
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function select(id) {
+  selected = id;
+  byId("live").src = `/api/cameras/${encodeURIComponent(id)}/stream.mjpg`;
+  for (const [key, tile] of tiles) tile.button.setAttribute("aria-pressed", key === id);
+}
+
+function addTile(camera) {
+  const button = element("button");
+  const image = element("img");
+  image.alt = "";
+  button.append(image, element("div", camera.name));
+  button.onclick = () => select(camera.id);
+  byId("cameras").append(button);
+  tiles.set(camera.id, { button, image });
+}
+
+function showFacts(camera) {
+  const facts = [["Picture", camera.health, camera.health === "ok" ? "ok" : "bad"], ["Moving objects", camera.objects]];
+  if (camera.forward !== null) facts.push(["Line forward", camera.forward], ["Line backward", camera.backward]);
+  for (const zone of camera.zones) facts.push([zone.name, zone.occupied ? "occupied" : "clear", zone.occupied ? "warn" : "ok"]);
+  byId("facts").replaceChildren(...facts.map(([label, value, className]) => {
+    const item = element("span", `${label} `);
+    item.append(element("b", value, className));
+    return item;
+  }));
+}
+
+function showEvents(events) {
+  if (!events.length) return byId("events").replaceChildren(element("li", "Nothing has happened yet."));
+  byId("events").replaceChildren(...events.map((event) => {
+    const item = element("li", event.message);
+    const details = element("small", `${new Date(event.created_at * 1000).toLocaleString()}, ${event.camera_id} `);
+    if (event.has_picture) {
+      const link = element("a", "picture");
+      link.href = `/api/events/${event.id}/picture.jpg`;
+      link.target = "_blank";
+      details.append(link);
+    }
+    item.append(details);
+    return item;
+  }));
+}
+
+async function getJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+  return response.json();
+}
+
+async function refresh() {
+  try {
+    const [cameras, events] = await Promise.all([getJson("/api/cameras"), getJson("/api/events?limit=40")]);
+    for (const camera of cameras) {
+      if (!tiles.has(camera.id)) addTile(camera);
+      tiles.get(camera.id).image.src = `/api/cameras/${encodeURIComponent(camera.id)}/snapshot.jpg?t=${Date.now()}`;
+    }
+    // After a lost connection the live picture has to be opened again.
+    if (selected === null || byId("notice").textContent) select(selected ?? cameras[0].id);
+    showFacts(cameras.find((camera) => camera.id === selected));
+    showEvents(events);
+    byId("notice").textContent = "";
+  } catch (error) {
+    byId("notice").textContent = "No connection to the server";
+  }
+  setTimeout(refresh, 1000);
+}
+refresh();
+</script>
+</body>
+</html>

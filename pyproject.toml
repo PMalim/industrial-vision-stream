@@ -26,5 +26,8 @@ ivstream = "ivstream.__main__:main"
 [tool.setuptools]
 packages = ["ivstream"]
 
+[tool.setuptools.package-data]
+ivstream = ["static/*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

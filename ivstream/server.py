@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query, Response
@@ -34,6 +35,10 @@ def create_app(config: AppConfig) -> FastAPI:
         if camera_id not in cameras:
             raise HTTPException(404, "No such camera")
         return cameras[camera_id]
+
+    @app.get("/", include_in_schema=False)
+    def dashboard() -> FileResponse:
+        return FileResponse(Path(__file__).parent / "static" / "index.html")
 
     @app.get("/api/cameras")
     def list_cameras() -> list[dict]:
