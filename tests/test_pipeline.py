@@ -48,3 +48,12 @@ def test_live_pipeline_produces_pictures(tmp_path):
     assert number >= 3
     assert jpeg.startswith(b"\xff\xd8")
     assert events.recent()
+
+
+def test_single_dark_frame_does_not_raise_an_event(tmp_path):
+    pipeline, events = make_pipeline(tmp_path)
+    capture = DemoCapture(realtime=False)
+    for index in range(20):
+        _, frame = capture.read()
+        pipeline.process(frame * 0 if index == 12 else frame, now=index / 25)
+    assert [e["message"] for e in events.recent()] == ["Picture is ok"]

@@ -23,12 +23,15 @@ GREEN = (80, 200, 90)
 AMBER = (0, 190, 255)
 RED = (60, 60, 235)
 
+HEALTH_FRAMES = 5
+
 
 class CameraPipeline:
     def __init__(self, config: CameraConfig, events: EventStore) -> None:
         self.config = config
         self.health = "offline"
         self._events = events
+        self._pending_health = ("offline", 0)
         self._reader = FrameReader(config.source)
         self._detector = MotionDetector(config.min_area)
         self._tracker = Tracker()
@@ -77,7 +80,11 @@ class CameraPipeline:
                     self._set_health("offline", None)
                 continue
             sequence, frame = result
-            self.process(frame, started)
+            try:
+                self.process(frame, started)
+            except Exception:
+                # One bad frame must not end the whole camera.
+                log.exception("%s: could not process a frame", self.config.id)
             self._stop.wait(max(0.0, 1 / self.config.fps - (time.monotonic() - started)))
 
     def process(self, frame: np.ndarray, now: float) -> None:
@@ -85,7 +92,7 @@ class CameraPipeline:
         if self._size != frame.shape[:2]:
             self._set_up_geometry(frame)
 
-        self._set_health(self._health_check.check(frame, now), frame)
+        self._confirm_health(self._health_check.check(frame, now), frame)
         tracks = self._tracker.update(self._detector.detect(frame))
         crossings = self._counter.update(tracks) if self._counter else []
         intruders = [(zone, track) for zone in self._zones for track in zone.update(tracks)]
@@ -120,6 +127,14 @@ class CameraPipeline:
     def _to_pixels(self, points: list[Point]) -> list[tuple[int, int]]:
         height, width = self._size
         return [(round(x * width), round(y * height)) for x, y in points]
+
+    def _confirm_health(self, health: str, frame: np.ndarray) -> None:
+        """Accept a new state only when a few frames in a row agree on it."""
+        previous, count = self._pending_health
+        count = count + 1 if health == previous else 1
+        self._pending_health = (health, count)
+        if count >= HEALTH_FRAMES:
+            self._set_health(health, frame)
 
     def _set_health(self, health: str, frame: np.ndarray | None) -> None:
         if health == self.health:
