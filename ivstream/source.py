@@ -12,6 +12,8 @@ from .demo import DemoCapture
 
 log = logging.getLogger(__name__)
 
+MAX_RETRY_DELAY = 30.0
+
 
 def open_capture(source: str):
     if source == "demo://conveyor":
@@ -59,13 +61,28 @@ class FrameReader:
             self._changed.notify_all()
 
     def _run(self) -> None:
-        capture = self._opener(self.source)
-        self.connected = capture.isOpened()
+        delay = 1.0
         while not self._stop.is_set():
-            ok, frame = capture.read()
-            if not ok:
-                log.warning("Lost the stream %s", self.source)
+            if self._read_until_lost():
+                delay = 1.0
+            if self._stop.is_set():
                 break
-            self._publish(frame)
-        self.connected = False
-        capture.release()
+            log.warning("No picture from %s, trying again in %.0f s", self.source, delay)
+            self._stop.wait(delay)
+            delay = min(delay * 2, MAX_RETRY_DELAY)
+
+    def _read_until_lost(self) -> bool:
+        """Read until the stream ends. Return True if it gave any frame."""
+        capture = self._opener(self.source)
+        got_frame = False
+        try:
+            while not self._stop.is_set():
+                ok, frame = capture.read()
+                if not ok:
+                    break
+                got_frame = self.connected = True
+                self._publish(frame)
+        finally:
+            self.connected = False
+            capture.release()
+        return got_frame
