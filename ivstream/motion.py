@@ -12,6 +12,9 @@ class MotionDetector:
     def __init__(self, min_area: int = 900) -> None:
         self._min_area = min_area
         self._subtractor = cv2.createBackgroundSubtractorMOG2(history=400, varThreshold=32)
+        # With the default ratio of 0.9 a busy conveyor teaches the model that
+        # the boxes themselves are background, and they stop being detected.
+        self._subtractor.setBackgroundRatio(0.6)
         self._kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 
     def detect(self, frame: np.ndarray) -> list[Box]:
