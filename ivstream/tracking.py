@@ -68,3 +68,34 @@ class Tracker:
                 self._tracks[self._next_id] = Track(self._next_id, box)
                 self._next_id += 1
         return [track for track in self._tracks.values() if track.missed == 0]
+
+
+class LineCounter:
+    """Counts objects that cross a line, separately for each direction."""
+
+    def __init__(self, start: tuple[float, float], end: tuple[float, float]) -> None:
+        self._start = start
+        self._end = end
+        self._last_side: dict[int, int] = {}
+        self.forward = 0
+        self.backward = 0
+
+    def update(self, tracks: list[Track]) -> list[tuple[Track, str]]:
+        crossings = []
+        for track in tracks:
+            side = 1 if self._cross(track.center) > 0 else -1
+            previous = self._last_side.get(track.id, side)
+            self._last_side[track.id] = side
+            if side == previous:
+                continue
+            direction = "forward" if side < 0 else "backward"
+            if direction == "forward":
+                self.forward += 1
+            else:
+                self.backward += 1
+            crossings.append((track, direction))
+        return crossings
+
+    def _cross(self, point: tuple[float, float]) -> float:
+        (x1, y1), (x2, y2) = self._start, self._end
+        return (x2 - x1) * (point[1] - y1) - (y2 - y1) * (point[0] - x1)
