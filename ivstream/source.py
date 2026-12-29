@@ -8,10 +8,14 @@ import threading
 import cv2
 import numpy as np
 
+from .demo import DemoCapture
+
 log = logging.getLogger(__name__)
 
 
 def open_capture(source: str):
+    if source == "demo://conveyor":
+        return DemoCapture()
     if source.isdigit():
         return cv2.VideoCapture(int(source))
     return cv2.VideoCapture(source)
